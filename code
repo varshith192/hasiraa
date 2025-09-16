@@ -1,0 +1,84 @@
+const fs = require('fs');
+
+function convertToDecimal(value, base) {
+    const digits = '0123456789abcdef';
+    let result = 0n;
+    
+    for (let i = 0; i < value.length; i++) {
+        const char = value[i].toLowerCase();
+        const digitValue = BigInt(digits.indexOf(char));
+        
+        if (digitValue >= base) {
+            throw new Error(`Digit ${char} exceeds base ${base}`);
+        }
+        
+        result = result * base + digitValue;
+    }
+    
+    return result;
+}
+
+function lagrangeInterpolation(points, degree) {
+    const n = points.length;
+    const coefficients = new Array(degree + 1).fill(0n);
+    
+    for (let i = 0; i < n; i++) {
+        const [xi, yi] = points[i];
+        let term = new Array(degree + 1).fill(0n);
+        term[0] = yi;
+        let denominator = 1n;
+        
+        for (let j = 0; j < n; j++) {
+            if (i !== j) {
+                const [xj, yj] = points[j];
+                const newTerm = new Array(degree + 1).fill(0n);
+                for (let k = degree; k > 0; k--) {
+                    newTerm[k] = term[k - 1];
+                }
+                for (let k = 0; k <= degree; k++) {
+                    newTerm[k] -= term[k] * xj;
+                }
+                term = newTerm;
+                denominator *= (xi - xj);
+            }
+        }
+        
+        for (let j = 0; j <= degree; j++) {
+            coefficients[j] += term[j] / denominator;
+        }
+    }
+    
+    return coefficients;
+}
+
+function main() {
+    try {
+        const input = JSON.parse(fs.readFileSync('input.json', 'utf8'));
+        
+        const n = input.keys.n;
+        const k = input.keys.k;
+        const degree = k - 1;
+        
+        const points = [];
+        for (let i = 1; i <= n; i++) {
+            const key = i.toString();
+            if (input[key]) {
+                const base = BigInt(parseInt(input[key].base));
+                const value = input[key].value;
+                const y = convertToDecimal(value, base);
+                points.push([BigInt(i), y]);
+            }
+        }
+        
+        const coefficients = lagrangeInterpolation(points, degree);
+        
+        console.log("Polynomial coefficients:");
+        const result = coefficients.reverse().map(coef => coef.toString());
+        console.log(result.join(" "));
+        
+    } catch (error) {
+        console.error("Error:", error.message);
+    }
+}
+
+main();
